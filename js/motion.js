@@ -55,26 +55,47 @@
   cue.addEventListener('click', function () { goTo(enterY()); });
 
   /* ---------- intro timeline ---------- */
-  var gate = $('#gate'), portal = $('#portal'), gt = $('#gateT'), gb = $('#gateB'), cnt = $('#cnt'), tp = { p: 0 };
-  var P = { a: 0, b: 0, w: 0, c: 0 }, maxR = 0, prog = 0;
-  function sizeMax() { maxR = Math.hypot(innerWidth, innerHeight) / 2 + 12; }
-  function draw() {
-    var r = P.b > 0 ? lerp(150, maxR, P.b) : lerp(70, 150, P.a);
-    gate.style.setProperty('--r', r + 'px');
-    portal.style.width = portal.style.height = (2 * r + 4) + 'px';
-    var done = P.b > 0.995;
-    gate.style.visibility = portal.style.visibility = done ? 'hidden' : 'visible';
+  var gate = $('#gate'), pull = $('#pull'), cord = $('#cord'), portal = $('#portal');
+  var P = { len: 0, b: 0, fill: 1, cord: 1 }, maxR = 0, prog = 0, tug = 0, rot = 0, NAV = 64, KNOB = 22;
+  function vh() { return stage.clientHeight; }
+  function cy() { return NAV + lerp(0.26, 0.44, P.len) * vh() + tug; }   /* knob centre, in px from the top of the stage */
+  function sizeMax() {
+    var w = innerWidth, h = vh(), y = NAV + 0.44 * h;
+    maxR = Math.hypot(Math.max(w / 2, w / 2), Math.max(y, h - y)) + 40;
   }
-  function weight() { gt.style.fontVariationSettings = '"wght" ' + Math.round(100 + 800 * P.w) + ',"opsz" 144'; }
-  function count() { cnt.textContent = String(Math.round(P.c)).padStart(3, '0'); }
+  function layout() {
+    var y = cy(), r = P.b > 0 ? lerp(KNOB, maxR, P.b) : 0, done = P.b > 0.995;
+    cord.style.height = Math.max(y - NAV, 0) + 'px';
+    cord.style.opacity = P.cord;
+    portal.style.top = (y - NAV) + 'px';
+    portal.style.width = portal.style.height = (P.b > 0 ? 2 * r + 4 : 44) + 'px';
+    portal.style.setProperty('--fill', P.fill);
+    pull.style.transform = 'rotate(' + rot + 'deg)';
+    gate.style.setProperty('--cy', y + 'px');
+    gate.style.setProperty('--r', r + 'px');
+    gate.style.visibility = pull.style.visibility = done ? 'hidden' : 'visible';
+  }
 
   if (animated) {
-    sizeMax(); draw(); weight(); count();
+    sizeMax(); layout();
     /* explicit start states: staggered fromTo only hides the first target reliably */
     gsap.set(chs, { yPercent: 75, rotation: 8, opacity: 0 });
     gsap.set('.m>span', { yPercent: 105 });
     gsap.set(['.pill', '.lead', '.cta'], { y: 30, opacity: 0 });
-    ScrollTrigger.addEventListener('refresh', sizeMax);
+    ScrollTrigger.addEventListener('refresh', function () { sizeMax(); layout(); });
+
+    /* idle: the cord sways like a pendulum and gives a small tug every few seconds, as if waiting to be pulled.
+       It fades out as soon as the visitor starts scrolling, and resumes if they return to the top. */
+    gsap.ticker.add(function () {
+      var t = gsap.ticker.time, amp = clamp(1 - prog / 0.035);
+      if (amp <= 0 && rot === 0 && tug === 0) return;
+      var u = (t % 3.4) / 3.4, v = u - 0.1;
+      var pulse = u < 0.1 ? Math.sin(u / 0.1 * Math.PI / 2) : Math.exp(-v * 8) * Math.cos(v * 30);   /* quick pull, then spring back */
+      tug = amp * 24 * pulse;
+      rot = amp * (3.2 * Math.sin(t * 2 * Math.PI / 2.6) + (u < 0.1 ? 0 : 1.2 * Math.exp(-v * 5) * Math.sin(v * 22)));
+      layout();
+    });
+
     var tl = gsap.timeline({
       defaults: { ease: 'none' },
       scrollTrigger: {
@@ -83,18 +104,18 @@
           prog = self.progress;
           txt.style.pointerEvents = prog > 0.62 ? '' : 'none';
           cue.style.pointerEvents = prog > 0.1 ? 'none' : '';
+          portal.style.pointerEvents = prog > 0.1 ? 'none' : '';
+          if (prog > 0.035) { tug = 0; rot = 0; }
         }
       }
     });
-    /* A: ring opens, title gains weight */
-    tl.to(P, { a: 1, duration: 0.22, ease: 'power2.out', onUpdate: draw }, 0)
-      .to(P, { w: 1, duration: 0.3, onUpdate: weight }, 0)
-      .to(P, { c: 100, duration: 0.58, onUpdate: count }, 0)
+    /* A: the cord is pulled down */
+    tl.to(P, { len: 1, duration: 0.22, ease: 'power2.out', onUpdate: layout }, 0)
       .to(cue, { opacity: 0, y: 14, duration: 0.07 }, 0)
-      /* B: portal opens over the home scene */
-      .to(P, { b: 1, duration: 0.36, ease: 'power2.in', onUpdate: draw }, 0.22)
-      .to(gt, { scale: 2.6, opacity: 0, duration: 0.2, ease: 'power2.in' }, 0.26)
-      .to(gb, { opacity: 0, duration: 0.1 }, 0.22)
+      /* B: the orb opens the page like a portal */
+      .to(P, { fill: 0, duration: 0.05, onUpdate: layout }, 0.22)
+      .to(P, { cord: 0, duration: 0.08, onUpdate: layout }, 0.22)
+      .to(P, { b: 1, duration: 0.36, ease: 'power2.in', onUpdate: layout }, 0.22)
       .fromTo('.home', { scale: 1.35 }, { scale: 1, duration: 0.5, ease: 'power2.out' }, 0.2)
       /* photo flies in with perspective */
       .fromTo(ph, { opacity: 0, x: 180, scale: 0.78, rotationY: -80, rotationX: 8, rotationZ: 4, transformPerspective: 1400 },
@@ -106,6 +127,9 @@
       .fromTo('.lead,.cta', { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.1, stagger: 0.03, ease: 'power2.out' }, 0.7)
       /* D (0.74 to 0.86): hold, photo and text both visible. E: photo fades away so the text reads cleanly */
       .to(ph, { opacity: 0, y: -70, scale: 0.92, rotationY: -34, duration: 0.14, ease: 'power1.in' }, 0.86);
+
+    /* clicking the orb does the same as the "Scroll to enter" button */
+    portal.addEventListener('click', function () { goTo(enterY()); });
 
     /* keyboard users: focusing a hero control jumps to the finished scene */
     txt.addEventListener('focusin', function () { if (prog < 0.7) goTo(enterY()); });

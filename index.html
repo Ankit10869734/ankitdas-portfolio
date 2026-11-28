@@ -51,13 +51,9 @@
       </div>
     </div>
 
-    <!-- Intro gate: opens like a portal as you scroll -->
-    <div class="gate" id="gate" aria-hidden="true">
-      <div class="gate-fx"></div>
-    </div>
-    <span class="portal" id="portal" aria-hidden="true"></span>
-    <div class="gate-t" id="gateT" aria-hidden="true"><span>Ankit</span> <em>Das</em></div>
-    <div class="gate-b" id="gateB" aria-hidden="true"><span class="gate-n"><b id="cnt">000</b> / 100</span><span class="gate-r">Software Developer</span></div>
+    <!-- Intro gate: a cord with a glowing orb hangs and waits to be pulled; scrolling pulls it down and opens the page -->
+    <div class="gate" id="gate" aria-hidden="true"><div class="gate-fx"></div></div>
+    <div class="pull" id="pull" aria-hidden="true"><span class="cord" id="cord"></span><span class="portal" id="portal"><i class="bead"></i></span></div>
     <button class="sh" id="cue" type="button"><span class="sh-i">↓</span><span>Scroll to enter</span></button>
   </div>
 </section>
